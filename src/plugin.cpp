@@ -10,7 +10,6 @@
 #include "pickup.hpp"
 #include "straps.hpp"
 #include "handoff.hpp"
-#include "audio_win.hpp"
 
 namespace {
 using namespace rb;
@@ -525,32 +524,6 @@ V lightAnchor{};
 Body lightBody{Body::None};
 uint32_t litId{};
 float signalCheck{};
-hydraulics::Output pump{};
-void pumpTick(const BedMotion& motion){
-    if(pump.failed||(!motion.serial&&!pump.owner))return;
-    if(pump.gain<0)pump.gain=hydraulics::volume();
-    if(pump.gain==0)return;
-    if(!hydraulics::foreground()||!game.n.ready()||game.api.is_menu_open()||
-       !litTruck.valid()||!litId||(pump.owner&&pump.owner!=litId)||
-       (game.n.call<int>(M::_GET_PAUSE_STATE_FLAGS)&3)){
-        pump.quiet();return;
-    }
-    hydraulics::Mix mix{};
-    if(motion.serial){
-        if(motion.serial!=litId){pump.quiet();return;}
-        const auto camera=game.n.try_call<Vec>(vise::natives::CAMERA::GET_GAMEPLAY_CAM_COORD);
-        const auto angles=game.n.try_call<Vec>(vise::natives::CAMERA::GET_GAMEPLAY_CAM_ROT,2);
-        const V at=game.offset(litTruck,motion.source);
-        const V delta=camera?at-xyz(*camera):V{};
-        mix=hydraulics::perspective(motion,delta,angles?angles->z:0.f,pump.gain);
-        if(!mix.pitch){pump.quiet();return;}
-    }
-    const bool starting=!pump.engine;
-    if(!pump.update(motion.serial,mix)){
-        pump.close();pump.failed=true;
-        game.log("Hydraulic sound unavailable. Bed controls remain active");
-    }else if(starting)game.log("Hydraulic pump audio ready");
-}
 void lightTick(float seconds){
     if(!litTruck.valid()){if(game.routes.manager)game.restoreLights();return;}
     const Body activeBody=game.body(litTruck);
@@ -701,7 +674,7 @@ bool wheelVisible(Ptr image){
     __try{return quickSelectVisible(ptr(image+0x999abd8),image+0x4df8430);}
     __except(guard(GetExceptionCode())){return false;}
 }
-void run(double dt,BedMotion& motion){
+void run(double dt){
     sleepLink::report();
     if(!game.n.ready()){control.cancelInput();return;}
     const auto seconds=std::clamp(static_cast<float>(dt),0.f,.06f);
@@ -717,7 +690,6 @@ void run(double dt,BedMotion& motion){
         seatGate.poll(game,litTruck,control.candidate,seconds);
     const bool driving=seat==InputSeat::Truck;
     const bool idle=seat==InputSeat::None;
-    if(pump.owner&&!driving&&control.active())pump.quiet();
     if(idle){
         // Delete both native actions immediately, even while the seat
         // still identifies the exiting player. No movement or camera edits.
@@ -740,7 +712,7 @@ void run(double dt,BedMotion& motion){
         retry=.55f;
     }
     const uint32_t previous=control.loaded()?control.identity:0;
-    control.step(game,seconds,c,&motion);
+    control.step(game,seconds,c);
     if(previous&&(!control.loaded()||control.identity!=previous))sleepLink::book.drop(previous);
     strapTick();
     if(control.active())hinted=false;
@@ -753,23 +725,15 @@ int guard(DWORD code){
 }
 void VISE_CALL onTick(void*,double dt){
     if(game.faulted)return;
-    BedMotion motion{};
-    __try{run(dt,motion);}
+    __try{run(dt);}
     __except(guard(GetExceptionCode())){
         game.faulted=true;
-        pump.quiet();
         __try{game.restoreLights();}__except(guard(GetExceptionCode())){}
         __try {
             prompts.clear(game.n);
             if(control.brake&&game.exists(control.truck))game.park(control.truck,false);
         } __except(guard(GetExceptionCode())){}
         game.note("Carrier disabled after a layout fault. See vise.log");
-        return;
-    }
-    __try{pumpTick(motion);}
-    __except(guard(GetExceptionCode())){
-        pump.failed=true;
-        game.log("Hydraulic audio disabled after an audio fault");
     }
 }
 bool matches(Ptr image){
@@ -830,7 +794,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host,vise_plugin_info_v1* info){
         api.log(VISE_LOG_ERROR,"RubbleRollback | unsupported game image, refusing to start");
         return VISE_ERR_NOT_SUPPORTED;
     }
-    if(auto status=vise::fill_info(info,"RubbleRollback","0.9.3","BJ-Hawk");status!=VISE_OK)return status;
+    if(auto status=vise::fill_info(info,"RubbleRollback","0.9.2","BJ-Hawk");status!=VISE_OK)return status;
     game.api=api;game.n.bind(api);game.base=image.base_address;
     if(auto status=api.register_tick(&onTick,nullptr,&tickId);status!=VISE_OK){
         game=Game{};return status;
@@ -838,8 +802,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host,vise_plugin_info_v1* info){
     if(!carrierCode(game.base)||
        api.register_hook(pickup::putRva,&pickup::dispatch,&pickup::putCar,&putId,pickup::putStart)!=VISE_OK||
        !game.canHook()){
-        game.log("0.9.3 | Hook unavailable. Carrier code or callback mismatch. Manual bed remains available");
-    }else game.log("0.9.3 ready on 1.0.2.1 | rollback carriers | auto Hook, tap fallback, native Unhook");
+        game.log("0.9.2 | Hook unavailable. Carrier code or callback mismatch. Manual bed remains available");
+    }else game.log("0.9.2 ready on 1.0.2.1 | rollback carriers | auto Hook, tap fallback, native Unhook");
     strapsReady=StrapPins::compatible(game.base);
     if(!strapsReady)game.log("Strap code signature mismatch. Leaving native pins untouched");
     if(strapsReady&&sleepLink::compatible(game.base)&&
@@ -853,7 +817,6 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host,vise_plugin_info_v1* info){
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host){
     if(!game.api||game.api.get()!=host)return;
     if(vise_handle_valid(tickId))game.api.unregister_tick(tickId);
-    pump.close();
     sleepLink::image.store(0);
     if(vise_handle_valid(sleepLink::id))game.api.unregister_hook(sleepLink::id);
     sleepLink::id={};sleepLink::book.clear();

@@ -84,11 +84,11 @@ struct Fixture {
     void equip(Body b,int base,V atMount){
         assert(carrier(b)&&base>0&&base<345);
         bodyType=b;attachment=atMount;
-        const bool shortBedFitted=b==Body::ShortCarrier,big=b==Body::LongCarrier;
+        const bool small=b==Body::ShortCarrier,big=b==Body::LongCarrier;
         const int n=big?49:50;
         constexpr int shapes=11,groupCount=5;
-        const int deckBones[]{0,shortBedFitted?1:5,6,big?35:36,12},deckStart[]{0,1,5,9,10,11};
-        const uint32_t root=big?0x72386227u:shortBedFitted?0x728416f3u:0x15b7164eu;
+        const int deckBones[]{0,small?1:5,6,big?35:36,12},deckStart[]{0,1,5,9,10,11};
+        const uint32_t root=big?0x72386227u:small?0x728416f3u:0x15b7164eu;
         put(asset+0x34,uint16_t(groupCount));put(asset+0x36,uint16_t(shapes));
         put(asset+0x6c,0x40bcaa30u);
         put(asset+32,asset+0x100);put(asset+0x108,root);

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 param([Parameter(Mandatory=$true)][string]$SdkInclude)
 $ErrorActionPreference = 'Stop'
-$version = '0.9.3'
+$version = '0.9.2'
 $baseName = "RubbleRollback-$version"
 $build = Join-Path $PSScriptRoot 'build'
 $releases = Join-Path $PSScriptRoot 'releases'
@@ -17,9 +17,6 @@ $null = New-Item -ItemType Directory -Force -Path $releases
 # Keep the installable folder separate from the complete plugin source.
 $files = [ordered]@{}
 $files[$plugin] = Join-Path $build 'RubbleRollback.asi'
-foreach ($file in 'hydraulics.rc','pump.wav','valve.wav') {
-    $files["src/$file"] = Join-Path $PSScriptRoot "src/$file"
-}
 foreach ($name in 'INSTALL.txt','LICENSE','THIRD-PARTY-NOTICES.md','build.ps1','package.ps1') {
     $files[$name] = Join-Path $PSScriptRoot $name
 }

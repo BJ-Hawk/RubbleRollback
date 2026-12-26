@@ -27,7 +27,7 @@ jobs:
           sparse-checkout: sdk/include
           persist-credentials: false
 
-      - name: Compile the ASI, run the offline suites and verify the ZIP
+      - name: Compile the ASI, run the seven offline suites and verify the ZIP
         shell: pwsh
         run: |
           $finder = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"

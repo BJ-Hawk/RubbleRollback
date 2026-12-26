@@ -10,9 +10,9 @@ Turn a rollback truck into a working car carrier in **GTA VI**. Slide the bed do
 
 You need Windows x64, **GTA VI build 1.0.2.1** and **[VISE 0.9.10](https://github.com/letilav0/VISE/releases/tag/v0.9.10)** with its matching game profile and native map. The plugin checks the game build at startup.
 
-1. Close the game and get the plugin ZIP from [Releases](https://github.com/BJ-Hawk/RubbleRollback/releases/latest). GitHub’s automatic *Source code* archives are for developers.
+1. Close the game and download `RubbleRollback-0.9.2.zip` from [Releases](https://github.com/BJ-Hawk/RubbleRollback/releases/tag/v0.9.2). GitHub’s automatic *Source code* archives are for developers.
 2. Extract **`plugins/RubbleRollback.asi`** into the VISE `plugins` folder. Keep only one active copy. If upgrading, save the previous copy outside that folder.
-3. Start the game. Search `vise.log` for `RubbleRollback |`, check the loaded version and look for `Carrier handoff ready`.
+3. Start the game. Search `vise.log` for `RubbleRollback | 0.9.2 ready` and `Carrier handoff ready`.
 
 To uninstall, close the game and remove the ASI. Stow any deployed beds before using VISE’s **Reload Eligible Plugins**. A reload also affects other eligible plugins.
 
@@ -49,19 +49,6 @@ These are the default controls. Follow the in-game prompts if you’ve changed y
 
 You can move a stopped truck’s bed empty or loaded and pause it partway. A loose car can roll off. For several trucks parked side by side, operate each bed from its cab once. After that, drive onto whichever lowered bed you want to use.
 
-## Hydraulic sound
-
-The pump starts when the bed moves. Its pitch follows the arm control and the load, and a short valve release plays when you stop. Holding the control at either limit keeps the pump quiet. Both sounds are embedded in the ASI.
-
-The plugin uses Windows XAudio2 and the default playback device. The game's effects slider does not control this sound. To adjust it, create `plugins\RubbleRollback.ini` beside the ASI with the following lines and restart the game.
-
-```ini
-[Audio]
-HydraulicsVolume=60
-```
-
-The range is 0–100. The default is 60. Use 0 to mute the pump. On the first bed movement, `vise.log` reports `Hydraulic pump audio ready` if playback opens. The bed controls remain available if audio is unavailable.
-
 ## Troubleshooting
 
 | Symptom | What to check |
@@ -83,15 +70,12 @@ From an **x64 Developer PowerShell** in the project root, run
 .\build.ps1 -SdkInclude 'C:\path\to\the\SDK\include'
 ```
 
-The build produces `build\RubbleRollback.asi` and runs eight offline test suites. They cover controller and keyboard actions, bed travel, tie-downs, loading and unloading, switching trucks, parked attachments, hydraulic audio and the compiled plugin’s lifecycle. The mock host deliberately tries unsupported game images and missing callbacks. No running game is needed.
-
-Use `.\build\hydraulics.exe --preview cycle.wav` to render an empty lowering stroke followed by a loaded lift. Use `.\build\hydraulics.exe --silent-device` to check XAudio2 at zero gain. Neither command changes system volume.
+The build produces `build\RubbleRollback.asi` and runs seven offline test suites. They cover controller and keyboard actions, bed travel, tie-downs, loading and unloading, switching trucks, parked attachments and the compiled plugin’s lifecycle. The mock host deliberately tries unsupported game images and missing callbacks. No running game is needed.
 
 To rebuild, test and package the release, use `.\package.ps1` with the same argument. It checks the extracted files, loads the packaged ASI in the test host and writes the ZIP and `SHA256SUMS.txt` under `releases\`.
 
 ## Release history
 
-- **0.9.3** adds a speed-sensitive hydraulic pump and a short pressure release to the existing rollback beds. The cylinder poses and handling are unchanged.
 - **0.9.2** focuses on rollback carriers. Removed the mesh-ramp controls and door handling. The pickup, tie-down and parked-load behaviour from 0.9.1 is retained.
 - **0.9.1** kept the car’s position and direction when the game simplified a parked truck’s physics. It also let Hook follow a car onto another previously operated carrier. See the [in-game Tipper and Mule measurements](Gameplay-0.9.1.md).
 - **0.9.0** switched to identifying the fitted equipment and its mounting position, allowing multiple trucks to keep independent bed positions.

@@ -125,13 +125,7 @@ int main(int argc,char** argv){
     assert(init(&api,&info)==VISE_OK);assert(submit&&transfer);
     alignas(16) uintptr_t unrelated[10]{22,11};transfer(unrelated);assert(transferred==1);
     assert(submit(11,22,1,0,false)==123);
-    assert(std::string_view(info.version.data,info.version.len)=="0.9.3");
-    for(unsigned id:{101u,102u}){
-        const auto r=FindResourceW(dll,MAKEINTRESOURCEW(id),MAKEINTRESOURCEW(10));
-        assert(r&&SizeofResource(dll,r)>20000);
-        const auto header=LockResource(LoadResource(dll,r));
-        assert(header&&!std::memcmp(header,"RIFF",4));
-    }
+    assert(std::string_view(info.version.data,info.version.len)=="0.9.2");
     assert(tick&&!hud);assert(std::string_view(info.name.data,info.name.len)=="RubbleRollback");
     assert(init(&api,&info)==VISE_ERR_ALREADY_REGISTERED);
     for(int i=0;i<120;++i){tick(nullptr,1./60.);assert(!hud);}
