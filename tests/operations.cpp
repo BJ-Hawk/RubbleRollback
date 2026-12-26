@@ -11,7 +11,7 @@ struct Mock {
     float velocity=0,distance=1.6f,shift=-1;
     bool streaming=true,real=true,rightBed=true,road=true,brake=false,live=true,alive=true;
     bool wrongSeat=false,otherParent=false,passenger=false,query=true,ready=true,stopped=true;
-    bool accept=true,delay=false,center=false,autoSent=false;
+    bool accept=true,delay=false,center=false,autoSent=false,acceptMotion=true;
     int writes=0,requests=0,misses=0;
     uint32_t version=0x40540010,cargoVersion=0x40540020;
     std::string last;
@@ -55,19 +55,20 @@ struct Mock {
     uint32_t serial(H a){return a==cargo?cargoVersion:version;}
     const char* resolve(H,Layout& l,uint32_t v){return !streaming?"Vehicle details unavailable":v!=version?"wrong serial":l.find(fixture.frag,fixture.bodyType);}
     bool write(const Layout& l,const Saved& s,const Change& step){
-        assert(l.same(s.id));++writes;return submit(fixture,l,s,step);
+        assert(l.same(s.id));++writes;return acceptMotion&&submit(fixture,l,s,step);
     }
 };
 constexpr Controls bed{1},stowKey{-1},tapDown{0,true,true},tapUp{0,false,true},suspended{0,false,false,true};
 struct Lab{
     Controller<Mock> c{};Mock g{};
+    BedMotion motion{};
     explicit Lab(Body b=Body::LongCarrier){
         if(b!=Body::LongCarrier)g.fixture.equip(b);
         g.pose={0,0,b,g.fixture.attachment};
         if(b!=Body::LongCarrier)g.carAt=geometry(b).marker+V{.09f,-.09f,.4f};
     }
     void tick(Controls k={},int count=1){
-        for(int i=0;i<count;++i){g.pose=g.fixture.frame();c.step(g,1.f/60,k);}
+        for(int i=0;i<count;++i){g.pose=g.fixture.frame();c.step(g,1.f/60,k,&motion);}
         g.pose=g.fixture.frame();
     }
     void lower(int count=360){tick(bed,count);tick();assert(c.active()&&!g.brake);}
@@ -226,7 +227,35 @@ void driveWithBed(int steps,bool car){
     l.g.velocity=2;l.tick({},300);assert(l.c.fraction==1&&!l.g.brake);
     l.g.velocity=0;l.tick(stowKey,365);assert(l.c.stowed()&&!l.g.brake);
 }
+void actualMotion(Body body){
+    Lab failed(body);failed.g.acceptMotion=false;failed.tick(bed);
+    assert(!failed.motion.serial&&!failed.c.active()&&failed.g.writes==1);
+    Lab l(body);
+    l.g.velocity=1;l.tick(bed);assert(!l.motion.serial);
+    l.g.velocity=0;l.tick(bed);
+    assert(l.motion.serial==l.g.version&&l.motion.speed==1&&!l.motion.loaded);
+    const auto at=l.motion.source;
+    l.tick(Controls{.55f},8);assert(l.motion.speed==.55f&&closeTo(at,l.motion.source));
+    l.tick();assert(!l.motion.serial);
+    l.tick(stowKey);assert(l.motion.speed<0);
+    l.g.streaming=false;l.tick(bed);assert(!l.motion.serial);
+    l.g.streaming=true;l.tick(bed);assert(l.motion.speed>0);
+    l.tick(suspended);assert(!l.motion.serial);
+    l.g.native=cargo;l.g.passenger=true;l.tick(stowKey);assert(!l.motion.serial);
+    l.g.passenger=false;l.tick(stowKey);assert(l.motion.loaded&&l.motion.speed<0);
+    l.tick(bed,370);assert(!l.motion.serial&&l.c.fraction==1);
+    l.tick(stowKey,370);assert(!l.motion.serial&&l.c.stowed());
+    l.g.native={};l.g.current={};l.tick(bed);assert(!l.motion.serial);
+    Lab home(body);home.tick(bed,20);
+    for(int i=0;i<30&&home.c.active();++i){
+        home.tick(stowKey);
+        assert(home.motion.serial&&home.motion.speed<0);
+    }
+    assert(!home.c.active());
+    home.tick(stowKey);assert(!home.motion.serial);
+}
 int main(){
+    for(auto b:{Body::LongCarrier,Body::ShortCarrier,Body::MediumCarrier})actualMotion(b);
     for(int steps:{95,360})for(bool car:{false,true})driveWithBed(steps,car);
     for(auto b:{Body::LongCarrier,Body::ShortCarrier,Body::MediumCarrier})for(int steps:{0,25,85,180,302,360}){
         automatic(steps,b);backup(steps,true,b);backup(steps,false,b);
