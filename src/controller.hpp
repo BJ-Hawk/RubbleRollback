@@ -186,7 +186,8 @@ template<class Game> struct Controller {
         }
         return here;
     }
-    void step(Game& g,float dt,Controls keys){
+    void step(Game& g,float dt,Controls keys,BedMotion* motionOut=nullptr){
+        if(motionOut)*motionOut={};
         dt=std::isfinite(dt)?std::clamp(dt,0.f,.06f):0.f;
         armHint=ArmHint::None;cargoHint=false;autoCar=0;
         if(!active()&&keys.arm<=0)return;
@@ -254,6 +255,10 @@ template<class Game> struct Controller {
             Change cmd{};
             if(!cmd.calculate(original,sample(target,fraction))||!g.write(l,original,cmd)){
                 fraction=last;safeStop(g,"Vehicle rejected bed motion");return;
+            }
+            if(motionOut&&fraction!=last){
+                // The power pack is fixed to the frame, even at full extension.
+                *motionOut={identity,l.anchor+geometry(l.body).origin+V{0,1.3f,0},arm,loaded()};
             }
             state=arm>0?State::Down:State::Up;
             if(stowed()){
