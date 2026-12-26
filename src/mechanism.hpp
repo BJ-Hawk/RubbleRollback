@@ -68,6 +68,14 @@ struct Geometry{
     V origin,roller,marker;
     float underside,tail,nose,maxSlide,overlap,halfWidth,sampleX,sampleY,roadZ;
 };
+// Emitted only after the carrier accepts a new position. No motion is
+// reported for a held limit, a restored channel or a failed write.
+struct BedMotion {
+    uint32_t serial{};
+    V source{};
+    float speed{}; // signed arm effort, positive on extension
+    bool loaded{};
+};
 inline constexpr Geometry largeBed{{0,-.634681f,-.315698f},guide,bedMarker,bottom,rear,front,limit,1.97f,1.40f,
                                   1.28f,-6.209627f,-1.345734f};
 inline constexpr Geometry shortBed{{-.000004f,-.043037f,-.236124f},{0,-1.233f,.328f},{.000011f,.782101f,.535852f},
