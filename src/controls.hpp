@@ -5,7 +5,7 @@
 namespace rb {
 // Read only game actions. The Hook action is scoped to an active prompt.
 namespace action {
-constexpr unsigned arm=0x231477f0u,vehicleY=0x8a81c00cu;
+constexpr unsigned arm=0x231477f0u; // INPUT_VEH_ARTICULATED_ARM_MOVE_UD
 constexpr unsigned hook=0x5d1bfa76u,exitVehicle=0xfefab9b4u;
 }
 struct Controls {
@@ -25,6 +25,10 @@ struct SeatGate {
         if(!g.exists(p))return InputSeat::None;
         const auto v=g.driven(p);
         if(!v.valid()||(v!=truck&&v!=car)||!g.exists(v)||!g.driver(v,p))return InputSeat::None;
+        // The driver seat can already belong to the player during hotwiring.
+        // Yield before any PAD read or prompt registration. A parked truck's
+        // engine state must never prevent loading a car from its own seat.
+        if((v==truck&&!g.engineRunning(v))||g.entering(p,v))return InputSeat::None;
         if(g.down(action::exitVehicle)||g.leaving(p,v))exiting=.45f;
         if(exiting>0||!g.seated(p,v))return InputSeat::None;
         return v==truck?InputSeat::Truck:InputSeat::Cargo;
@@ -36,17 +40,14 @@ struct InputFilter {
     bool blocked{};
     template<class Pad> Controls read(Pad& p,float dt,bool menu,bool allowArm=true){
         Controls c{};
-        if(menu){*this={};blocked=true;c.suspend=true;return c;}
+        // The native arm action is the same one as the prompt. A neutral
+        // arm says nothing about who owns the general vehicle stick.
+        const float value=allowArm&&!menu?p.axis(action::arm):0.f;
+        if(menu||!std::isfinite(value)){*this={};blocked=true;c.suspend=true;return c;}
         dt=std::isfinite(dt)?std::clamp(dt,0.f,.06f):0.f;
-        float value=0;
-        if(allowArm){
-            value=p.axis(action::arm);
-            if(!std::isfinite(value)||std::abs(value)<.26f)value=p.axis(action::vehicleY);
-        }
-        if(!std::isfinite(value))value=0;
         const int dir=value>.33f?1:value<-.33f?-1:0;
         if(blocked){
-            if(!dir)blocked=false;
+            if(std::abs(value)<.26f)blocked=false;
             c.suspend=true;return c;
         }
         if(dir!=direction){start=0;direction=dir;}

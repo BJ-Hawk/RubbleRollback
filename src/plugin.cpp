@@ -3,6 +3,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <atomic>
+#include <limits>
 #include <vector>
 #include <vise_game.hpp>
 #include "controller.hpp"
@@ -155,6 +156,11 @@ struct Game {
     H driven(H p)const{return n.call<H>(P::GET_VEHICLE_PED_IS_USING,p,false);}
     H occupant(H v,int seat)const{return n.call<H>(C::GET_PED_IN_VEHICLE_SEAT,v,seat);}
     bool driver(H v,H p)const{return p.valid()&&occupant(v,-1)==p;}
+    bool engineRunning(H v)const{return n.call<bool>(C::GET_IS_VEHICLE_ENGINE_RUNNING,v);}
+    bool entering(H p,H v)const{
+        return n.try_call<bool>(P::IS_PED_GETTING_INTO_A_VEHICLE,p).value_or(true)||
+               n.try_call<bool>(P::_IS_PED_STEALING_VEHICLE,p,v).value_or(true);
+    }
     bool leaving(H p,H v)const{return n.call<bool>(T::IS_PED_EXITING_TRANSPORT,p,v);}
     bool seated(H p,H v)const{
         // Already checked driver ownership and the exit task. Some
@@ -416,7 +422,8 @@ struct Game {
         return false;
     }
     float axis(uint32_t name)const{
-        return n.call<float>(vise::natives::PAD::GET_CONTROL_NORMAL,0,name);
+        return n.try_call<float>(vise::natives::PAD::GET_CONTROL_NORMAL,0,name)
+            .value_or(std::numeric_limits<float>::quiet_NaN());
     }
     bool hookDown(const NativePrompt& prompt){
         return prompt.pressed(n)||down(action::hook)||
@@ -711,18 +718,16 @@ void run(double dt,BedMotion& motion){
         litTruck=control.truck;litId=control.identity;lightFirst=control.pin-deckJoint;
         lightBody=control.rig.body;lightAnchor=control.rig.anchor;
     }
-    // On the very first frame of a wheel or exit, unregister both
-    // prompts and require neutral controls before accepting another input.
+    // The carrier can be present while the minigame still owns the stick.
+    // Keep tracking the truck independently of input and prompt permissions.
     const auto seat=menu||(!control.active()&&!hinted)||wheelVisible(game.base)?InputSeat::None:
         seatGate.poll(game,litTruck,control.candidate,seconds);
     const bool driving=seat==InputSeat::Truck;
     const bool idle=seat==InputSeat::None;
     if(pump.owner&&!driving&&control.active())pump.quiet();
     if(idle){
-        // Delete both native actions immediately, even while the seat
-        // still identifies the exiting player. No movement or camera edits.
+        // Drop both actions immediately, even if the driver seat still matches.
         prompts.clear(game.n);retry=0;
-        if(hinted)hinted=false;
     }
     auto c=pad.read(game,seconds,idle,driving);
     if(!c.suspend&&control.cargoHint&&prompts.car.command==Command::Hook&&prompts.car.valid(game.n)){
@@ -734,7 +739,7 @@ void run(double dt,BedMotion& motion){
         if(!driving||c.arm<=0||retry>0){
             if(c.arm<=0){retry=0;control.channelWarning=false;}
             else retry-=seconds;
-            prompts.update(game,driving&&hinted?ArmHint::Lower:ArmHint::None,false,seconds);
+            prompts.update(game,driving&&!c.suspend&&hinted?ArmHint::Lower:ArmHint::None,false,seconds);
             return;
         }
         retry=.55f;
@@ -745,7 +750,7 @@ void run(double dt,BedMotion& motion){
     strapTick();
     if(control.active())hinted=false;
     const auto arm=(!control.active()&&hinted)?ArmHint::Lower:control.armHint;
-    prompts.update(game,driving?arm:ArmHint::None,!idle&&control.cargoHint,seconds);
+    prompts.update(game,driving&&!c.suspend?arm:ArmHint::None,!c.suspend&&control.cargoHint,seconds);
 }
 int guard(DWORD code){
     return (code==EXCEPTION_ACCESS_VIOLATION||code==EXCEPTION_IN_PAGE_ERROR)?
@@ -830,7 +835,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host,vise_plugin_info_v1* info){
         api.log(VISE_LOG_ERROR,"RubbleRollback | unsupported game image, refusing to start");
         return VISE_ERR_NOT_SUPPORTED;
     }
-    if(auto status=vise::fill_info(info,"RubbleRollback","0.9.3","BJ-Hawk");status!=VISE_OK)return status;
+    if(auto status=vise::fill_info(info,"RubbleRollback","0.9.4","BJ-Hawk");status!=VISE_OK)return status;
     game.api=api;game.n.bind(api);game.base=image.base_address;
     if(auto status=api.register_tick(&onTick,nullptr,&tickId);status!=VISE_OK){
         game=Game{};return status;
@@ -838,8 +843,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host,vise_plugin_info_v1* info){
     if(!carrierCode(game.base)||
        api.register_hook(pickup::putRva,&pickup::dispatch,&pickup::putCar,&putId,pickup::putStart)!=VISE_OK||
        !game.canHook()){
-        game.log("0.9.3 | Hook unavailable. Carrier code or callback mismatch. Manual bed remains available");
-    }else game.log("0.9.3 ready on 1.0.2.1 | rollback carriers | auto Hook, tap fallback, native Unhook");
+        game.log("0.9.4 | Hook unavailable. Carrier code or callback mismatch. Manual bed remains available");
+    }else game.log("0.9.4 ready on 1.0.2.1 | rollback carriers | auto Hook, tap fallback, native Unhook");
     strapsReady=StrapPins::compatible(game.base);
     if(!strapsReady)game.log("Strap code signature mismatch. Leaving native pins untouched");
     if(strapsReady&&sleepLink::compatible(game.base)&&
