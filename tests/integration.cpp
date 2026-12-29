@@ -11,6 +11,9 @@ static std::vector<Light> lights;
 static float speed{},roadHeight{},probeY{};
 static int samples{};
 static bool button{},seatReported{true},inside{};
+static bool ignition{},gettingIn{},stealing{};
+static uint64_t unavailable{};
+static int padQueries{};
 static int nativeAttempts{},stockResult{};
 static Ptr manualCar=0x440000,manualTruck=0x220000;
 static bool actionButton{},analog{},seenStandardHook{};
@@ -181,7 +184,20 @@ static vise_status_t VISE_CALL native(void*,uint64_t id,vise_native_ctx_v1* ctx)
     auto vec=[&](unsigned slot){V v{};std::memcpy(&v,&ctx->args[slot],12);return v;};
     auto send=[&](V v){std::memcpy(&ctx->returns[0],&v,12);ctx->return_count=2;};
     assert(id!=E::GET_ENTITY_MODEL);
-    if(id==E::DOES_ENTITY_EXIST||id==C::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE){
+    if(id==unavailable)return VISE_ERR_UNAVAILABLE;
+    if(id==A::PLAYER_PED_ID||id==C::GET_PED_IN_VEHICLE_SEAT||id==P::GET_VEHICLE_PED_IS_USING){
+        ctx->returns[0]=id==P::GET_VEHICLE_PED_IS_USING?1:3;
+        ctx->returns[1]=0;ctx->return_count=2;
+    }else if(id==C::GET_IS_VEHICLE_ENGINE_RUNNING){
+        assert(ctx->arg_count==2&&arg(0)==1);
+        ctx->returns[0]=ignition;ctx->return_count=1;
+    }else if(id==P::IS_PED_GETTING_INTO_A_VEHICLE){
+        assert(ctx->arg_count==2&&arg(0)==3);
+        ctx->returns[0]=gettingIn;ctx->return_count=1;
+    }else if(id==P::_IS_PED_STEALING_VEHICLE){
+        assert(ctx->arg_count==4&&arg(0)==3&&arg(2)==1);
+        ctx->returns[0]=stealing;ctx->return_count=1;
+    }else if(id==E::DOES_ENTITY_EXIST||id==C::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE){
         assert(arg(0)>0);
         if(id==C::_GET_CURRENT_MOD_ITEM_IN_SLOT_ON_VEHICLE)assert(arg(2)==slotId);
         ctx->returns[0]=id==E::DOES_ENTITY_EXIST?1:truckBody;
@@ -198,8 +214,12 @@ static vise_status_t VISE_CALL native(void*,uint64_t id,vise_native_ctx_v1* ctx)
     else if(id==vise::natives::GRAPHICS::DRAW_LIGHT_WITH_RANGE){
         assert(ctx->arg_count==7);
         lights.push_back({vec(0),arg(2),arg(3),arg(4),std::bit_cast<float>(arg(5)),std::bit_cast<float>(arg(6))});
+    }else if(id==vise::natives::PAD::GET_CONTROL_NORMAL){
+        ++padQueries;assert(arg(0)==0&&arg(1)==0x231477f0u);
+        ctx->return_count=1;ctx->returns[0]=std::bit_cast<uint32_t>(.75f);
     }else if(id==vise::natives::PAD::IS_CONTROL_PRESSED){
-        assert(arg(0)==0&&arg(1)==action::hook);ctx->return_count=1;ctx->returns[0]=actionButton;
+        ++padQueries;assert(arg(0)==0&&(arg(1)==action::hook||arg(1)==action::exitVehicle));
+        ctx->return_count=1;ctx->returns[0]=arg(1)==action::hook&&actionButton;
     }else if(id==vise::natives::PAD::GET_CONTROL_UNBOUND_NORMAL){
         assert(arg(0)==0&&arg(1)==action::hook);ctx->return_count=1;
         ctx->returns[0]=std::bit_cast<uint32_t>(analog?1.f:0.f);
@@ -233,6 +253,24 @@ static vise_status_t VISE_CALL native(void*,uint64_t id,vise_native_ctx_v1* ctx)
     }
     else assert(false);
     return VISE_OK;
+}
+static void checkIgnition(){
+    SeatGate gate{};
+    const int before=padQueries;
+    auto poll=[&](){return gate.poll(game,Tag{1},Tag{},1.f/60);};
+    assert(poll()==InputSeat::None); // Cold truck with an occupied driver seat.
+    ignition=gettingIn=true;assert(poll()==InputSeat::None);
+    gettingIn=false;stealing=true;assert(poll()==InputSeat::None);
+    stealing=false;
+    for(auto missing:{C::GET_IS_VEHICLE_ENGINE_RUNNING,P::IS_PED_GETTING_INTO_A_VEHICLE,P::_IS_PED_STEALING_VEHICLE}){
+        unavailable=missing;assert(poll()==InputSeat::None);
+    }
+    assert(padQueries==before);
+    unavailable=0;assert(poll()==InputSeat::Truck);
+    assert(game.axis(action::arm)==.75f);
+    unavailable=vise::natives::PAD::GET_CONTROL_NORMAL;
+    assert(!std::isfinite(game.axis(action::arm)));
+    unavailable=0;
 }
 static void loadingTests(){
     constexpr Body body=Body::ShortCarrier;
@@ -303,7 +341,7 @@ int main(){
     testPose(Body::ShortCarrier,281,tipperMount);testPose(Body::ShortCarrier,293,bensonMount);
     testPose(Body::MediumCarrier,213,{0,-3.3f,.25f});
     testPose(Body::LongCarrier,151,{0,-3.8f,.14f});
-    checkQuickSelect();checkPrompts();bodyTests();loadingTests();
+    checkQuickSelect();checkPrompts();checkIgnition();bodyTests();loadingTests();
     assert(game.seated(Tag{3},Tag{1})&&!game.leaving(Tag{3},Tag{1}));
     seatReported=false;assert(!game.seated(Tag{3},Tag{1}));
     inside=true;assert(game.seated(Tag{3},Tag{1}));

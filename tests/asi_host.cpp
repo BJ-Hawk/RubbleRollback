@@ -24,7 +24,7 @@ static int originalPut(uintptr_t truck,uintptr_t car,uint32_t force,int slot,boo
     assert(truck==11&&car==22&&force==1&&slot==0&&!contact);return 123;
 }
 static int nativeCount=0,playerChecks=0;
-static float stick=0,arm=0;
+static float arm=0;
 template<typename Fn> Fn load(HMODULE dll,const char* name){
     FARPROC f=GetProcAddress(dll,name);
     assert(f);Fn fn;static_assert(sizeof(fn)==sizeof(f));std::memcpy(&fn,&f,sizeof(fn));return fn;
@@ -67,9 +67,8 @@ int main(int argc,char** argv){
         ++nativeCount;
         if(call==vise::natives::PAD::GET_CONTROL_NORMAL){
             assert(ctx->arg_count==2&&ctx->args[0]==0);
-            assert(ctx->args[1]==0x231477f0u||ctx->args[1]==0x8a81c00cu);
-            float value=ctx->args[1]==0x231477f0u?arm:stick;
-            ctx->return_count=1; std::memcpy(&ctx->returns[0],&value,4);return VISE_OK;
+            assert(ctx->args[1]==0x231477f0u);
+            ctx->return_count=1; std::memcpy(&ctx->returns[0],&arm,4);return VISE_OK;
         }
         assert(call==vise::natives::PLAYER::PLAYER_PED_ID);
         ++playerChecks;return VISE_ERR_UNAVAILABLE;
@@ -125,7 +124,7 @@ int main(int argc,char** argv){
     assert(init(&api,&info)==VISE_OK);assert(submit&&transfer);
     alignas(16) uintptr_t unrelated[10]{22,11};transfer(unrelated);assert(transferred==1);
     assert(submit(11,22,1,0,false)==123);
-    assert(std::string_view(info.version.data,info.version.len)=="0.9.3");
+    assert(std::string_view(info.version.data,info.version.len)=="0.9.4");
     for(unsigned id:{101u,102u}){
         const auto r=FindResourceW(dll,MAKEINTRESOURCEW(id),MAKEINTRESOURCEW(10));
         assert(r&&SizeofResource(dll,r)>20000);
@@ -136,9 +135,9 @@ int main(int argc,char** argv){
     assert(init(&api,&info)==VISE_ERR_ALREADY_REGISTERED);
     for(int i=0;i<120;++i){tick(nullptr,1./60.);assert(!hud);}
     assert(nativeCount==playerChecks&&!key&&playerChecks>=3&&playerChecks<=4);
-    stick=.10f;for(int i=0;i<60;++i)tick(nullptr,1./60.);
-    stick=1.f;for(int i=0;i<18;++i)tick(nullptr,1./60.);
-    stick=-1.f;for(int i=0;i<30;++i)tick(nullptr,1./60.);
+    arm=.10f;for(int i=0;i<60;++i)tick(nullptr,1./60.);
+    arm=1.f;for(int i=0;i<18;++i)tick(nullptr,1./60.);
+    arm=-1.f;for(int i=0;i<30;++i)tick(nullptr,1./60.);
     arm=1.f;for(int i=0;i<15;++i)tick(nullptr,1./60.);
     assert(playerChecks>=6&&playerChecks<=7&&nativeCount==playerChecks);
     stop(&api);assert(!tick&&!hud&&!key&&!submit&&!transfer);
