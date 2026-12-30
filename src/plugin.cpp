@@ -830,12 +830,15 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host,vise_plugin_info_v1* info){
     if(game.api)return VISE_ERR_ALREADY_REGISTERED;
     if(!api.has_capability("script_tick")||!api.has_natives())return VISE_ERR_NOT_SUPPORTED;
     vise_target_image_info_v1 image{};
+    // Vodka Native adds 24 KiB to SizeOfImage. Both layouts use the same checked RVAs.
+    constexpr uint64_t legacySize=184995840, nativeSize=185020416;
     if(api.target_image(&image)!=VISE_OK || image.coff_timestamp!=0x6AF783D4||
-        image.image_size!=184995840||!image.base_address||!matches(image.base_address)){
+        (image.image_size!=legacySize&&image.image_size!=nativeSize)||
+        !image.base_address||!matches(image.base_address)){
         api.log(VISE_LOG_ERROR,"RubbleRollback | unsupported game image, refusing to start");
         return VISE_ERR_NOT_SUPPORTED;
     }
-    if(auto status=vise::fill_info(info,"RubbleRollback","0.9.4","BJ-Hawk");status!=VISE_OK)return status;
+    if(auto status=vise::fill_info(info,"RubbleRollback","0.9.5","BJ-Hawk");status!=VISE_OK)return status;
     game.api=api;game.n.bind(api);game.base=image.base_address;
     if(auto status=api.register_tick(&onTick,nullptr,&tickId);status!=VISE_OK){
         game=Game{};return status;
@@ -843,8 +846,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host,vise_plugin_info_v1* info){
     if(!carrierCode(game.base)||
        api.register_hook(pickup::putRva,&pickup::dispatch,&pickup::putCar,&putId,pickup::putStart)!=VISE_OK||
        !game.canHook()){
-        game.log("0.9.4 | Hook unavailable. Carrier code or callback mismatch. Manual bed remains available");
-    }else game.log("0.9.4 ready on 1.0.2.1 | rollback carriers | auto Hook, tap fallback, native Unhook");
+        game.log("0.9.5 | Hook unavailable. Carrier code or callback mismatch. Manual bed remains available");
+    }else game.log("0.9.5 ready on 1.0.2.1 | rollback carriers | auto Hook, tap fallback, native Unhook");
     strapsReady=StrapPins::compatible(game.base);
     if(!strapsReady)game.log("Strap code signature mismatch. Leaving native pins untouched");
     if(strapsReady&&sleepLink::compatible(game.base)&&

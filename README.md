@@ -8,7 +8,7 @@ Turn a rollback truck into a working car carrier in **GTA VI**. Slide the bed do
 
 ## Install
 
-You need Windows x64, **GTA VI build 1.0.2.1** and **[VISE](https://github.com/letilav0/VISE)** with its matching game profile and native map. RubbleRollback 0.9.4 was built with the VISE 0.9.10 SDK and tested in game with VISE 1.2.1. The plugin checks the game build at startup.
+You need Windows x64, **GTA VI build 1.0.2.1** (Legacy or Vodka Native) and **[VISE](https://github.com/letilav0/VISE)** with its matching game profile and native map. RubbleRollback 0.9.5 was built with the VISE 0.9.10 SDK. The plugin checks the game build at startup.
 
 1. Close the game and get the plugin ZIP from [Releases](https://github.com/BJ-Hawk/RubbleRollback/releases/latest). GitHub’s automatic *Source code* archives are for developers.
 2. Extract **`plugins/RubbleRollback.asi`** into the VISE `plugins` folder. Keep only one active copy. If upgrading, save the previous copy outside that folder.
@@ -91,6 +91,7 @@ To rebuild, test and package the release, use `.\package.ps1` with the same argu
 
 ## Release history
 
+- **0.9.5** fixes the “unsupported game image” startup error on Vodka Native. Legacy support and the existing code signature checks are unchanged.
 - **0.9.4** keeps bed controls and prompts inactive during vehicle entry and hotwiring. Only the game’s articulated arm action moves the bed.
 - **0.9.3** adds a speed-sensitive hydraulic pump and a short pressure release to the existing rollback beds. The cylinder poses and handling are unchanged.
 - **0.9.2** focuses on rollback carriers. Removed the mesh-ramp controls and door handling. The pickup, tie-down and parked-load behaviour from 0.9.1 is retained.

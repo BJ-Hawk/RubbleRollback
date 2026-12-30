@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 param([Parameter(Mandatory=$true)][string]$SdkInclude)
 $ErrorActionPreference = 'Stop'
-$version = '0.9.4'
+$version = '0.9.5'
 $baseName = "RubbleRollback-$version"
 $build = Join-Path $PSScriptRoot 'build'
 $releases = Join-Path $PSScriptRoot 'releases'
