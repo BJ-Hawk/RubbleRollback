@@ -121,10 +121,27 @@ int main(int argc,char** argv){
     std::memcpy(sample.data()+0x3889a58,sockets,sizeof(sockets));
     std::memcpy(sample.data()+0x3889ed4,queue,sizeof(queue));
     std::memcpy(sample.data()+0x388a091,packet,sizeof(packet));
+    // Even with matching code, reject unknown sizes below, between and above the two layouts.
+    auto rejected=[&](){
+        assert(init(&api,&info)==VISE_ERR_NOT_SUPPORTED);
+        assert(!tick&&!submit&&!transfer&&!hud&&!key);
+    };
+    for(auto size:{184991744u,184999936u,185024512u}){
+        image.image_size=size;
+        rejected();
+    }
+    // Legacy and Vodka Native both require the same build stamp and mandatory signatures.
+    for(auto size:{184995840u,185020416u}){
+        image.image_size=size;
+        ++image.coff_timestamp;rejected();--image.coff_timestamp;
+        sample[0x04e9dbe0]^=1;rejected();sample[0x04e9dbe0]^=1;
+        assert(init(&api,&info)==VISE_OK);assert(tick&&submit&&transfer);
+        stop(&api);assert(!tick&&!submit&&!transfer);
+    }
     assert(init(&api,&info)==VISE_OK);assert(submit&&transfer);
     alignas(16) uintptr_t unrelated[10]{22,11};transfer(unrelated);assert(transferred==1);
     assert(submit(11,22,1,0,false)==123);
-    assert(std::string_view(info.version.data,info.version.len)=="0.9.4");
+    assert(std::string_view(info.version.data,info.version.len)=="0.9.5");
     for(unsigned id:{101u,102u}){
         const auto r=FindResourceW(dll,MAKEINTRESOURCEW(id),MAKEINTRESOURCEW(10));
         assert(r&&SizeofResource(dll,r)>20000);

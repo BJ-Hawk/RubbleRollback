@@ -1,15 +1,15 @@
-RubbleRollback 0.9.4  |  BJ-Hawk
+RubbleRollback 0.9.5  |  BJ-Hawk
 https://github.com/BJ-Hawk/RubbleRollback
 
 Requirements
-  Windows x64, GTA VI build 1.0.2.1, VISE with the matching game profile
-  and native map. Built with the VISE 0.9.10 SDK and tested in game
-  with VISE 1.2.1. https://github.com/letilav0/VISE
+  Windows x64, GTA VI build 1.0.2.1 (Legacy or Vodka Native) and VISE
+  with the matching game profile and native map. Built with the VISE
+  0.9.10 SDK. https://github.com/letilav0/VISE
 
 Install
   Close the game. Copy plugins\RubbleRollback.asi into the plugins
   folder alongside your other VISE plugins. Keep just one active copy.
-  Start the game. Search vise.log for "RubbleRollback | 0.9.4 ready".
+  Start the game. Search vise.log for "RubbleRollback | 0.9.5 ready".
   To uninstall, close the game and remove that ASI.
 
 Find a truck
